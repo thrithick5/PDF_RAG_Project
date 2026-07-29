@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdf-rag-free-tier"
+version = "0.1.0"
+description = "Free-tier PDF RAG system with Firecrawl, Gemini, Chroma, and Streamlit."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "chromadb>=1.0.15",
+  "pypdf>=5.9.0",
+  "python-dotenv>=1.0.1",
+  "requests>=2.32.3",
+  "sentence-transformers>=3.0.1",
+  "streamlit>=1.47.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.2",
+]
+
+[project.scripts]
+pdf-rag = "pdf_rag.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pdf_rag*"]
