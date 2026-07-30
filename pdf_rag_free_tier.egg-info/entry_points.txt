@@ -1,0 +1,2 @@
+[console_scripts]
+pdf-rag = pdf_rag.cli:main

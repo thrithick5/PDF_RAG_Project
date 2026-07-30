@@ -35,6 +35,11 @@ def inject_css() -> None:
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }}
 
+        /* Ensure button text contents inherit the button color (preventing global text overrides from making it black on black) */
+        button p, button span, button div, button small {{
+            color: inherit !important;
+        }}
+
         html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"] {{
             background-color: {BG_PRIMARY} !important;
             color: {TEXT_PRIMARY} !important;
@@ -62,11 +67,11 @@ def inject_css() -> None:
             font-size: 0.88rem;
         }}
 
-        /* ── Sidebar Buttons (Solid Black) ───────────────── */
+        /* ── Sidebar Buttons (White with Black Text) ─────── */
         [data-testid="stSidebar"] .stButton > button {{
-            background-color: {COLOR_BLACK} !important;
-            color: {COLOR_WHITE} !important;
-            border: 1px solid {COLOR_BLACK} !important;
+            background-color: {COLOR_WHITE} !important;
+            color: {COLOR_BLACK} !important;
+            border: 1px solid {BORDER_DARK} !important;
             border-radius: 8px !important;
             padding: 0.55rem 1rem !important;
             font-weight: 600 !important;
@@ -74,24 +79,24 @@ def inject_css() -> None:
             transition: all 0.2s ease !important;
         }}
         [data-testid="stSidebar"] .stButton > button:hover {{
-            background-color: {HOVER_DARK} !important;
-            border-color: {HOVER_DARK} !important;
-            color: {COLOR_WHITE} !important;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+            background-color: {BG_CARD} !important;
+            border-color: {COLOR_BLACK} !important;
+            color: {COLOR_BLACK} !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
         }}
 
         /* ── Main Action Buttons ─────────────────────────── */
         .stButton > button {{
-            background-color: {COLOR_BLACK} !important;
-            color: {COLOR_WHITE} !important;
-            border: 1px solid {COLOR_BLACK} !important;
+            background-color: {COLOR_WHITE} !important;
+            color: {COLOR_BLACK} !important;
+            border: 1px solid {BORDER_DARK} !important;
             border-radius: 8px !important;
             font-weight: 600 !important;
             transition: all 0.2s ease !important;
         }}
         .stButton > button:hover {{
-            background-color: {HOVER_DARK} !important;
-            color: {COLOR_WHITE} !important;
+            background-color: {BG_CARD} !important;
+            color: {COLOR_BLACK} !important;
         }}
 
         /* ── Chat Input Styling ───────────────────────────── */
@@ -116,6 +121,10 @@ def inject_css() -> None:
         }}
         [data-testid="stChatInput"] button svg {{
             fill: {COLOR_WHITE} !important;
+        }}
+        [data-testid="stBottom"], [data-testid="stBottomBlockContainer"] {{
+            background-color: {BG_PRIMARY} !important;
+            border: none !important;
         }}
 
         /* ── Native Chat Messages ─────────────────────────── */
@@ -142,6 +151,10 @@ def inject_css() -> None:
             border-color: {COLOR_BLACK} !important;
             background-color: {BG_PRIMARY} !important;
         }}
+        [data-testid="stFileUploaderDropzone"] {{
+            background-color: transparent !important;
+            border: none !important;
+        }}
         [data-testid="stFileUploader"] label {{
             color: {TEXT_PRIMARY} !important;
             font-weight: 700 !important;
@@ -156,14 +169,15 @@ def inject_css() -> None:
             color: {TEXT_PRIMARY} !important;
         }}
         [data-testid="stFileUploader"] button {{
-            background-color: {COLOR_BLACK} !important;
-            color: {COLOR_WHITE} !important;
-            border: none !important;
+            background-color: {COLOR_WHITE} !important;
+            color: {COLOR_BLACK} !important;
+            border: 1px solid {BORDER_DARK} !important;
             border-radius: 6px !important;
             font-weight: 600 !important;
         }}
         [data-testid="stFileUploader"] button:hover {{
-            background-color: {HOVER_DARK} !important;
+            background-color: {BG_CARD} !important;
+            color: {COLOR_BLACK} !important;
         }}
 
         /* ── Expander (Sources) ───────────────────────────── */
