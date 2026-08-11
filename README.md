@@ -162,7 +162,7 @@ pdf-rag parse-pdfs
 
 - If Firecrawl is missing, the parser falls back to local text extraction. Good enough for simple text PDFs; Firecrawl is better for scanned or messy layouts.
 - Embeddings and chat both use OpenRouter, so a single API key powers the whole system.
-- The default chat model is `openrouter/free`; change it via `OPENROUTER_CHAT_MODEL`.
+- The default chat model is `nvidia/nemotron-3-super-120b-a12b:free`; change it via `OPENROUTER_CHAT_MODEL`. Avoid `openrouter/free` — that router can randomly pick non-chat models (e.g. `nvidia/nemotron-3.5-content-safety:free`) that reply "User safety: safe" instead of answering. Free model slugs rotate frequently; check https://openrouter.ai/models (filter: Free) if the pinned model stops working.
 
 ## Official references used for this implementation
 

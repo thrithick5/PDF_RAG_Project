@@ -262,8 +262,19 @@ class RAGPipeline:
 
         answer = chat_client.answer_question(question, contexts)
 
-        # Safety Refusal Guard: if OpenRouter returned a safety refusal string, retry with clean context
-        if "User Safety: unsafe" in answer or "Safety Categories" in answer:
+        # ── Safety-output guard ─────────────────────────────────────────────
+        # Some free-tier routers can return content from safety-checker models
+        # (e.g. "User safety: safe") instead of a real answer. Retry once with
+        # an extra-scrubbed context, and surface a clear error if it still fails.
+        def _is_safety_output(text: str) -> bool:
+            lowered = text.strip().lower()
+            if "user safety" in lowered or "safety categories" in lowered:
+                return True
+            if re.fullmatch(r"user\s*safety\s*:\s*safe", lowered):
+                return True
+            return False
+
+        if _is_safety_output(answer):
             clean_contexts = []
             for index, match in enumerate(relevant_matches, start=1):
                 metadata = match["metadata"]
@@ -274,6 +285,14 @@ class RAGPipeline:
                     f"(chunk {metadata.get('chunk_index', '?')}):\n{doc_text}"
                 )
             answer = chat_client.answer_question(question, clean_contexts)
+
+        if _is_safety_output(answer):
+            raise RuntimeError(
+                "The chat model returned a content-safety response instead of an answer "
+                f"(got: {answer!r}). This happens when a free router picks a non-chat model. "
+                "Set OPENROUTER_CHAT_MODEL to a chat model such as "
+                "nvidia/nemotron-3-super-120b-a12b:free and redeploy."
+            )
 
         # ── Build source_pdfs from the LLM's actual [Source N] citations ─
         cited_indices = set(int(n) for n in re.findall(r"\[Source\s+(\d+)\]", answer))

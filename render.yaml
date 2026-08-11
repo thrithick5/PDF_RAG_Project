@@ -14,7 +14,7 @@ services:
       - key: FIRECRAWL_API_KEY
         sync: false
       - key: OPENROUTER_CHAT_MODEL
-        value: openrouter/free
+        value: nvidia/nemotron-3-super-120b-a12b:free
       - key: EMBEDDING_PROVIDER
         value: openrouter
       - key: EMBEDDING_MODEL

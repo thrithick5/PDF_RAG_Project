@@ -52,7 +52,9 @@ class AppConfig:
             cache_dir=cache_dir,
             firecrawl_api_key=os.getenv("FIRECRAWL_API_KEY"),
             openrouter_api_key=os.getenv("OPENROUTER_API_KEY"),
-            openrouter_chat_model=os.getenv("OPENROUTER_CHAT_MODEL", "openrouter/free"),
+            openrouter_chat_model=os.getenv(
+                "OPENROUTER_CHAT_MODEL", "nvidia/nemotron-3-super-120b-a12b:free"
+            ),
             local_embedding_model=os.getenv(
                 "LOCAL_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
             ),
