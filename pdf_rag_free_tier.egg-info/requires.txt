@@ -1,9 +1,0 @@
-chromadb>=1.0.15
-pypdf>=5.9.0
-python-dotenv>=1.0.1
-requests>=2.32.3
-sentence-transformers>=3.0.1
-streamlit>=1.47.0
-
-[dev]
-pytest>=8.3.2

@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="PDF RAG command line tools")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    ingest = subparsers.add_parser("ingest", help="Parse PDFs and ingest markdown into Chroma")
+    ingest = subparsers.add_parser("ingest", help="Parse PDFs and ingest markdown into the vector store")
     ingest.add_argument("--force", action="store_true", help="Re-ingest all markdown files")
 
     parse_pdfs = subparsers.add_parser("parse-pdfs", help="Parse local PDFs into markdown")

@@ -31,7 +31,7 @@ def inject_css() -> None:
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
         /* ── Global Typography (Explicit targets to NOT break icon fonts) ── */
-        html, body, p, span, label, input, textarea, button, h1, h2, h3, h4, h5, h6 {{
+        html, body, p, label, input, textarea, h1, h2, h3, h4, h5, h6 {{
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }}
 
@@ -66,6 +66,67 @@ def inject_css() -> None:
             color: {TEXT_SECONDARY} !important;
             font-size: 0.88rem;
         }}
+
+        /* Make the collapsed sidebar open button (>) visible and styled */
+        [data-testid="collapsedControl"],
+        [data-testid="stSidebarCollapseButton"],
+        button[data-testid="stSidebarCollapseButton"],
+        button[aria-label="Expand sidebar"],
+        button[aria-label="Open sidebar"] {{
+            position: fixed !important;
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            z-index: 999999 !important;
+            background-color: {BG_SECONDARY} !important;
+            border: 1px solid {BORDER} !important;
+            border-left: none !important;
+            border-radius: 0 8px 8px 0 !important;
+            box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.08) !important;
+            top: 20px !important;
+            left: 0 !important;
+            width: 36px !important;
+            height: 40px !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: all 0.2s ease !important;
+            cursor: pointer !important;
+        }}
+        [data-testid="collapsedControl"]:hover,
+        [data-testid="stSidebarCollapseButton"]:hover,
+        button[data-testid="stSidebarCollapseButton"]:hover,
+        button[aria-label="Expand sidebar"]:hover,
+        button[aria-label="Open sidebar"]:hover {{
+            background-color: {BG_CARD} !important;
+            border-color: {BORDER_DARK} !important;
+        }}
+        [data-testid="collapsedControl"] button,
+        [data-testid="stSidebarCollapseButton"] button,
+        button[data-testid="stSidebarCollapseButton"] button,
+        button[aria-label="Expand sidebar"] button,
+        button[aria-label="Open sidebar"] button {{
+            color: {COLOR_BLACK} !important;
+            background: transparent !important;
+            border: none !important;
+            width: 100% !important;
+            height: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }}
+        [data-testid="collapsedControl"] svg,
+        [data-testid="stSidebarCollapseButton"] svg,
+        button[data-testid="stSidebarCollapseButton"] svg,
+        button[aria-label="Expand sidebar"] svg,
+        button[aria-label="Open sidebar"] svg {{
+            fill: {COLOR_BLACK} !important;
+            color: {COLOR_BLACK} !important;
+            width: 20px !important;
+            height: 20px !important;
+        }}
+
+
+
 
         /* ── Sidebar Buttons (White with Black Text) ─────── */
         [data-testid="stSidebar"] .stButton > button {{

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.DS_Store
+.env
+.env.local
+data
+tmp
+pdf_rag_free_tier.egg-info
+frontend/node_modules
+frontend/dist
+frontend/.vite

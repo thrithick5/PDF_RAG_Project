@@ -5,19 +5,26 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pdf-rag-free-tier"
 version = "0.1.0"
-description = "Free-tier PDF RAG system with Firecrawl, Gemini, Chroma, and Streamlit."
+description = "Free-tier PDF RAG system with Firecrawl, OpenRouter, PostgreSQL/pgvector, and a FastAPI + React UI."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "chromadb>=1.0.15",
+  "fastapi>=0.115.0",
+  "pgvector>=0.3.6",
+  "psycopg2-binary>=2.9.10",
   "pypdf>=5.9.0",
   "python-dotenv>=1.0.1",
+  "python-multipart>=0.0.9",
   "requests>=2.32.3",
-  "sentence-transformers>=3.0.1",
   "streamlit>=1.47.0",
+  "uvicorn[standard]>=0.30.0",
 ]
 
 [project.optional-dependencies]
+local = [
+  "chromadb>=1.0.15",
+  "sentence-transformers>=3.0.1",
+]
 dev = [
   "pytest>=8.3.2",
 ]

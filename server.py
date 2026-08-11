@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import List, Optional
+
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from pdf_rag.config import AppConfig
@@ -12,7 +16,7 @@ from pdf_rag.pipeline import RAGPipeline
 
 app = FastAPI(title="PDF RAG API", version="1.0.0")
 
-# Enable CORS for React frontend
+# Enable CORS for the React frontend (same-origin in production, cross-origin in dev)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -23,6 +27,8 @@ app.add_middleware(
 
 config = AppConfig.from_env()
 pipeline = RAGPipeline(config)
+
+FRONTEND_DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 
 
 class QueryRequest(BaseModel):
@@ -43,6 +49,8 @@ class StatusResponse(BaseModel):
     markdown_dir: str
     chroma_dir: str
     collection: str
+    vector_store: str
+    embedding_model: str
 
 
 @app.get("/api/status", response_model=StatusResponse)
@@ -56,7 +64,14 @@ def get_status():
         markdown_dir=str(config.markdown_dir.name),
         chroma_dir=str(config.chroma_dir.name),
         collection=config.chroma_collection,
+        vector_store="postgresql" if config.database_url else "chroma",
+        embedding_model=config.embedding_model,
     )
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
 
 
 @app.post("/api/upload")
@@ -127,7 +142,27 @@ def ingest_markdown():
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+# ── Serve the built React frontend (production) ──────────────────────────────
+if FRONTEND_DIST.exists():
+    if (FRONTEND_DIST / "assets").exists():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=FRONTEND_DIST / "assets"),
+            name="assets",
+        )
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("server:app", host="0.0.0.0", port=port, reload=False)

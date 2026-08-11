@@ -6,11 +6,12 @@ import requests
 
 from pdf_rag.chunking import build_chunk_records
 from pdf_rag.config import AppConfig
+from pdf_rag.embeddings import build_embedding_client
 from pdf_rag.firecrawl_client import FirecrawlClient
-from pdf_rag.local_embeddings import LocalEmbeddingClient
 from pdf_rag.openrouter_client import OpenRouterClient
 from pdf_rag.types import AnswerResult, IngestionReport
 from pdf_rag.utils import load_json, sha256_file, write_json
+from pdf_rag.vector_store import build_vector_store
 
 
 class RAGPipeline:
@@ -26,13 +27,11 @@ class RAGPipeline:
             chat_model=self.config.openrouter_chat_model,
         )
 
-    def _embedding_client(self) -> LocalEmbeddingClient:
-        return LocalEmbeddingClient(self.config.local_embedding_model)
+    def _embedding_client(self):
+        return build_embedding_client(self.config)
 
     def _vector_store(self):
-        from pdf_rag.vector_store import VectorStore
-
-        return VectorStore(self.config.chroma_dir, self.config.chroma_collection)
+        return build_vector_store(self.config)
 
     def _firecrawl(self) -> FirecrawlClient | None:
         if not self.config.firecrawl_api_key:
@@ -79,7 +78,7 @@ class RAGPipeline:
         return parsed_count
 
     def sync_vector_store_with_disk(self) -> None:
-        """Purge stale documents from Chroma DB and manifest when files are deleted on disk."""
+        """Purge stale documents from the vector store and manifest when files are deleted on disk."""
         store = self._vector_store()
 
         # 1. Remove markdown files whose raw PDF was deleted
@@ -91,17 +90,16 @@ class RAGPipeline:
                 except OSError:
                     pass
 
-        # 2. Purge stale chunks from Chroma DB and manifest
+        # 2. Purge stale chunks from the vector store and manifest
         existing_mds = {p.stem for p in self.config.markdown_dir.glob("*.md")}
-        all_metas = store.collection.get(include=["metadatas"])["metadatas"]
         stale_sources = {
-            m.get("source_name")
-            for m in all_metas
-            if m.get("source_name") and m.get("source_name") not in existing_mds
+            name
+            for name in store.list_source_names()
+            if name and name not in existing_mds
         }
 
         for src in stale_sources:
-            store.collection.delete(where={"source_name": src})
+            store.delete_source_name(src)
 
         stale_manifest_keys = [k for k in list(self._manifest.keys()) if not Path(k).exists()]
         for k in stale_manifest_keys:
@@ -187,7 +185,7 @@ class RAGPipeline:
             if detected:
                 source_names = detected
 
-        total_chunks = store.collection.count()
+        total_chunks = store.count()
         matches = store.query(
             query_embedding,
             n_results=total_chunks,

@@ -2,16 +2,19 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from pdf_rag.config import AppConfig
 from pdf_rag.types import ChunkRecord
 
 
 class VectorStore:
+    """ChromaDB (local) vector store. Used as a local fallback when DATABASE_URL is unset."""
+
     def __init__(self, path, collection_name: str) -> None:
         try:
             import chromadb
         except ImportError as exc:
             raise RuntimeError(
-                "chromadb is not installed. Run `pip install -e .` first."
+                "chromadb is not installed. Run `pip install -e '.[local]'` first."
             ) from exc
 
         self.client = chromadb.PersistentClient(path=str(path))
@@ -32,6 +35,16 @@ class VectorStore:
 
     def delete_source(self, source_path: str) -> None:
         self.collection.delete(where={"source": source_path})
+
+    def delete_source_name(self, source_name: str) -> None:
+        self.collection.delete(where={"source_name": source_name})
+
+    def count(self) -> int:
+        return self.collection.count()
+
+    def list_source_names(self) -> list[str]:
+        metas = self.collection.get(include=["metadatas"])["metadatas"]
+        return sorted({m.get("source_name") for m in metas if m.get("source_name")})
 
     def query(
         self,
@@ -70,3 +83,19 @@ class VectorStore:
             )
         return matches
 
+
+def build_vector_store(config: AppConfig):
+    """Return a vector store based on configuration.
+
+    PostgreSQL (pgvector) is used when DATABASE_URL is set (e.g. Neon in production);
+    otherwise falls back to a local ChromaDB store.
+    """
+    if config.database_url:
+        from pdf_rag.pg_vector_store import PgVectorStore
+
+        return PgVectorStore(
+            database_url=config.database_url,
+            collection_name=config.chroma_collection,
+            dimension=config.embedding_dimension,
+        )
+    return VectorStore(config.chroma_dir, config.chroma_collection)
