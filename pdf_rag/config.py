@@ -67,10 +67,12 @@ class AppConfig:
         chroma_dir = ensure_directory(data_dir / "chroma")
         cache_dir = ensure_directory(data_dir / "cache")
 
-        embedding_provider = os.getenv("EMBEDDING_PROVIDER", "openrouter").strip().lower()
+        embedding_provider = os.getenv("EMBEDDING_PROVIDER", "fastembed").strip().lower()
         # Keep `sentence-transformers` as an alias for the local provider.
         if embedding_provider in {"sentence-transformers", "sentence_transformers", "local"}:
             embedding_provider = "local"
+        elif embedding_provider in {"fastembed", "onnx"}:
+            embedding_provider = "fastembed"
         elif embedding_provider in {"nim", "nvidia-nim", "nvidia"}:
             embedding_provider = "nvidia"
 
@@ -105,18 +107,18 @@ class AppConfig:
             ).strip()
             or DEFAULT_NVIDIA_EMBEDDING_MODEL,
             local_embedding_model=os.getenv(
-                "LOCAL_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+                "LOCAL_EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"
             ),
             embedding_provider=embedding_provider,
             embedding_model=os.getenv(
-                "EMBEDDING_MODEL", DEFAULT_OPENROUTER_EMBEDDING_MODEL
+                "EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"
             ).strip()
-            or DEFAULT_OPENROUTER_EMBEDDING_MODEL,
+            or "BAAI/bge-small-en-v1.5",
             openrouter_embedding_fallbacks=_parse_csv(
                 os.getenv("OPENROUTER_EMBEDDING_FALLBACKS"),
                 DEFAULT_OPENROUTER_EMBEDDING_FALLBACKS,
             ),
-            embedding_dimension=int(os.getenv("EMBEDDING_DIMENSION", "1536")),
+            embedding_dimension=int(os.getenv("EMBEDDING_DIMENSION", "384")),
             chroma_collection=os.getenv("CHROMA_COLLECTION", "pdf-rag"),
             database_url=os.getenv("DATABASE_URL"),
             top_k=int(os.getenv("TOP_K", "12")),

@@ -41,6 +41,33 @@ def _fit_embedding_dimension(vector: list[float], target_dim: int | None) -> lis
     return sliced
 
 
+class FastEmbedClient:
+    """Lightweight local ONNX embeddings via fastembed (no PyTorch, no API limits)."""
+
+    _model_cache: dict[str, object] = {}
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+        try:
+            from fastembed import TextEmbedding
+        except ImportError as exc:
+            raise RuntimeError(
+                "fastembed is not installed. Run `pip install fastembed`."
+            ) from exc
+
+        if model_name not in self._model_cache:
+            self._model_cache[model_name] = TextEmbedding(model_name=model_name)
+        self.model = self._model_cache[model_name]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        return [vec.tolist() if hasattr(vec, "tolist") else list(vec) for vec in self.model.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        vec = next(iter(self.model.embed([text])))
+        return vec.tolist() if hasattr(vec, "tolist") else list(vec)
+
+
 class LocalEmbeddingClient:
     """Embeddings via local sentence-transformers (heavyweight; no network needed)."""
 
@@ -215,10 +242,17 @@ class NvidiaNimEmbeddingClient:
 def build_embedding_client(config: AppConfig):
     """Return the configured embedding client.
 
-    `EMBEDDING_PROVIDER=openrouter` (default) uses the OpenRouter API.
+    `EMBEDDING_PROVIDER=fastembed` (default) uses lightweight local ONNX embeddings (no API limits).
+    `EMBEDDING_PROVIDER=openrouter` uses the OpenRouter API.
     `EMBEDDING_PROVIDER=nvidia` uses NVIDIA NIM API (requires `NVIDIA_API_KEY`).
     `EMBEDDING_PROVIDER=local` uses local sentence-transformers.
     """
+    if config.embedding_provider == "fastembed":
+        model_name = config.embedding_model or "BAAI/bge-small-en-v1.5"
+        if "/" not in model_name or model_name.startswith(("nvidia/", "openai/")):
+            model_name = "BAAI/bge-small-en-v1.5"
+        return FastEmbedClient(model_name=model_name)
+
     if config.embedding_provider == "local":
         return LocalEmbeddingClient(config.local_embedding_model)
 

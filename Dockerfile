@@ -16,7 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY requirements.txt pyproject.toml README.md ./
 COPY pdf_rag ./pdf_rag
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
 
 COPY server.py ./
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
