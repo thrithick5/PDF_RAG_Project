@@ -356,29 +356,46 @@ class PipelineTests(unittest.TestCase):
             self.assertIn('"pageMarkers": true', files_arg["options"][1])
 
     def test_embedding_clients_preserve_index_order_and_handle_402(self) -> None:
+        import math
         from pdf_rag.embeddings import NvidiaNimEmbeddingClient, OpenRouterEmbeddingClient
 
-        or_client = OpenRouterEmbeddingClient("or-key", "openai/text-embedding-3-small")
+        or_client = OpenRouterEmbeddingClient(
+            "or-key",
+            "openai/text-embedding-3-small",
+            fallback_models=["nvidia/nemotron-3.5-embed-1b:free"],
+            target_dimension=4,
+        )
         ok_resp = MagicMock()
         ok_resp.status_code = 200
-        # Out-of-order response from API
+        # Out-of-order response from API with 6 dims (truncated & L2-normalized to 4)
         ok_resp.json.return_value = {
             "data": [
-                {"index": 1, "embedding": [0.2, 0.2]},
-                {"index": 0, "embedding": [0.1, 0.1]},
+                {"index": 1, "embedding": [0.2, 0.2, 0.2, 0.2, 0.9, 0.9]},
+                {"index": 0, "embedding": [0.1, 0.1, 0.1, 0.1, 0.9, 0.9]},
             ]
         }
         with patch.object(or_client.session, "post", return_value=ok_resp):
             vecs = or_client.embed_documents(["first", "second"])
-        self.assertEqual(vecs, [[0.1, 0.1], [0.2, 0.2]])
+        self.assertEqual(len(vecs[0]), 4)
+        self.assertAlmostEqual(math.sqrt(sum(v * v for v in vecs[0])), 1.0, places=5)
 
-        err_resp = MagicMock()
-        err_resp.status_code = 402
-        err_resp.json.return_value = {"error": {"message": "Insufficient credits"}}
-        with patch.object(or_client.session, "post", return_value=err_resp):
+        # 402 on paid model automatically falls back to free Nemotron embedder
+        err_402 = MagicMock()
+        err_402.status_code = 402
+        err_402.json.return_value = {"error": {"message": "Insufficient credits"}}
+        free_resp = MagicMock()
+        free_resp.status_code = 200
+        free_resp.json.return_value = {"data": [{"index": 0, "embedding": [0.5, 0.5, 0.5, 0.5, 0.1, 0.1]}]}
+        with patch.object(or_client.session, "post", side_effect=[err_402, free_resp]):
+            vec = or_client.embed_query("hello")
+        self.assertEqual(len(vec), 4)
+        self.assertEqual(or_client.last_model_used, "nvidia/nemotron-3.5-embed-1b:free")
+
+        # If all models fail, raises clear RuntimeError
+        with patch.object(or_client.session, "post", side_effect=[err_402, err_402]):
             with self.assertRaises(RuntimeError) as ctx:
                 or_client.embed_query("hello")
-        self.assertIn("requires credits", str(ctx.exception))
+        self.assertIn("failed across candidate models", str(ctx.exception))
 
         nv_client = NvidiaNimEmbeddingClient("nv-key")
         nv_resp = MagicMock()

@@ -26,7 +26,9 @@ services:
       - key: EMBEDDING_PROVIDER
         value: openrouter
       - key: EMBEDDING_MODEL
-        value: openai/text-embedding-3-small
+        value: nvidia/nemotron-3.5-embed-1b:free
+      - key: OPENROUTER_EMBEDDING_FALLBACKS
+        value: nvidia/nemotron-3.5-embed-8b:free
       - key: EMBEDDING_DIMENSION
         value: "1536"
       - key: CHROMA_COLLECTION

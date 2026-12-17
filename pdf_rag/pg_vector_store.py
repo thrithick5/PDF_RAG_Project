@@ -40,6 +40,25 @@ class PgVectorStore:
         with conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
             cur.execute(
+                """
+                SELECT format_type(a.atttypid, a.atttypmod)
+                FROM pg_attribute a
+                JOIN pg_class c ON a.attrelid = c.oid
+                JOIN pg_namespace n ON c.relnamespace = n.oid
+                WHERE n.nspname = 'public'
+                  AND c.relname = %s
+                  AND a.attname = 'embedding'
+                  AND NOT a.attisdropped
+                """,
+                (self.table,),
+            )
+            row = cur.fetchone()
+            if row and row[0]:
+                match = re.search(r"vector\((\d+)\)", str(row[0]))
+                if match and int(match.group(1)) != self.dimension:
+                    cur.execute(f"DROP TABLE IF EXISTS {self.table}")
+
+            cur.execute(
                 f"""
                 CREATE TABLE IF NOT EXISTS {self.table} (
                     id TEXT PRIMARY KEY,
@@ -52,12 +71,13 @@ class PgVectorStore:
                 )
                 """
             )
-            cur.execute(
-                f"""
-                CREATE INDEX IF NOT EXISTS {self.table}_embedding_idx
-                ON {self.table} USING hnsw (embedding vector_cosine_ops)
-                """
-            )
+            if self.dimension <= 2000:
+                cur.execute(
+                    f"""
+                    CREATE INDEX IF NOT EXISTS {self.table}_embedding_idx
+                    ON {self.table} USING hnsw (embedding vector_cosine_ops)
+                    """
+                )
             cur.execute(
                 f"""
                 CREATE INDEX IF NOT EXISTS {self.table}_source_name_idx

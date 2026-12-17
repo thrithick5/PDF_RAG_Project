@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+import logging
+import math
+
 import requests
 
 from pdf_rag.config import AppConfig
+
+logger = logging.getLogger(__name__)
+
+_RETRYABLE_EMBED_STATUS_CODES = {402, 404, 408, 429, 500, 502, 503, 504}
 
 
 def _extract_api_error(response: requests.Response) -> str:
@@ -18,6 +25,20 @@ def _extract_api_error(response: requests.Response) -> str:
     except ValueError:
         pass
     return response.text[:300].strip() or f"HTTP {response.status_code}"
+
+
+def _fit_embedding_dimension(vector: list[float], target_dim: int | None) -> list[float]:
+    """Fit an embedding vector to `target_dim` using Matryoshka slicing + L2 normalization."""
+    if not target_dim or len(vector) == target_dim:
+        return vector
+    if len(vector) > target_dim:
+        sliced = vector[:target_dim]
+    else:
+        sliced = list(vector) + [0.0] * (target_dim - len(vector))
+    norm = math.sqrt(sum(v * v for v in sliced))
+    if norm > 0:
+        return [v / norm for v in sliced]
+    return sliced
 
 
 class LocalEmbeddingClient:
@@ -43,14 +64,21 @@ class LocalEmbeddingClient:
 
 
 class OpenRouterEmbeddingClient:
-    """Embeddings via the OpenRouter API (OpenAI-compatible /embeddings endpoint).
+    """Embeddings via the OpenRouter API with automatic fallback to free models."""
 
-    Keeps the deployed image tiny — no torch/sentence-transformers required.
-    """
-
-    def __init__(self, api_key: str, model: str, batch_size: int = 64) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        batch_size: int = 64,
+        fallback_models: list[str] | None = None,
+        target_dimension: int | None = None,
+    ) -> None:
         self.model = model
         self.batch_size = batch_size
+        self.fallback_models = [m for m in (fallback_models or []) if m and m != model]
+        self.target_dimension = target_dimension
+        self.last_model_used: str | None = None
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -58,6 +86,15 @@ class OpenRouterEmbeddingClient:
                 "Content-Type": "application/json",
             }
         )
+
+    def _candidate_models(self) -> list[str]:
+        seen: set[str] = set()
+        candidates: list[str] = []
+        for m in [self.model, *self.fallback_models]:
+            if m and m not in seen:
+                seen.add(m)
+                candidates.append(m)
+        return candidates
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -72,25 +109,47 @@ class OpenRouterEmbeddingClient:
         return self._embed([text])[0]
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
-        response = self.session.post(
-            "https://openrouter.ai/api/v1/embeddings",
-            json={"model": self.model, "input": texts},
-            timeout=120,
-        )
-        if response.status_code >= 400:
-            msg = _extract_api_error(response)
-            if response.status_code == 402:
-                raise RuntimeError(
-                    f"OpenRouter embedding model '{self.model}' requires credits (HTTP 402: {msg}). "
-                    "Add credits on OpenRouter, use a free embedding model like "
-                    "'nvidia/nemotron-3.5-embed-1b:free', or switch EMBEDDING_PROVIDER=nvidia/local."
+        candidates = self._candidate_models()
+        errors: list[str] = []
+
+        for model in candidates:
+            try:
+                response = self.session.post(
+                    "https://openrouter.ai/api/v1/embeddings",
+                    json={"model": model, "input": texts},
+                    timeout=120,
                 )
-            raise RuntimeError(
-                f"OpenRouter embeddings failed for '{self.model}' (HTTP {response.status_code}): {msg}"
-            )
-        payload = response.json()
-        items = sorted(payload.get("data", []), key=lambda item: item.get("index", 0))
-        return [item["embedding"] for item in items]
+            except requests.RequestException as exc:
+                logger.warning("OpenRouter embedding request failed for %s: %s", model, exc)
+                errors.append(f"{model}: {exc}")
+                continue
+
+            if response.status_code >= 400:
+                msg = _extract_api_error(response)
+                logger.warning("OpenRouter embeddings HTTP %s for %s: %s", response.status_code, model, msg)
+                errors.append(f"{model} (HTTP {response.status_code}): {msg}")
+                if response.status_code in _RETRYABLE_EMBED_STATUS_CODES:
+                    continue
+                raise RuntimeError(
+                    f"OpenRouter embeddings failed for '{model}' (HTTP {response.status_code}): {msg}"
+                )
+
+            payload = response.json()
+            items = sorted(payload.get("data", []), key=lambda item: item.get("index", 0))
+            if len(items) != len(texts):
+                errors.append(f"{model}: returned {len(items)} embeddings for {len(texts)} inputs")
+                continue
+
+            self.last_model_used = model
+            return [
+                _fit_embedding_dimension(item["embedding"], self.target_dimension)
+                for item in items
+            ]
+
+        raise RuntimeError(
+            "OpenRouter embeddings failed across candidate models "
+            f"({'; '.join(errors)})."
+        )
 
 
 class NvidiaNimEmbeddingClient:
@@ -102,10 +161,12 @@ class NvidiaNimEmbeddingClient:
         model: str = "nvidia/llama-3.2-nv-embedqa-1b-v2",
         batch_size: int = 32,
         base_url: str = "https://integrate.api.nvidia.com/v1",
+        target_dimension: int | None = None,
     ) -> None:
         self.model = model
         self.batch_size = batch_size
         self.base_url = base_url.rstrip("/")
+        self.target_dimension = target_dimension
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -145,7 +206,10 @@ class NvidiaNimEmbeddingClient:
             )
         payload = response.json()
         items = sorted(payload.get("data", []), key=lambda item: item.get("index", 0))
-        return [item["embedding"] for item in items]
+        return [
+            _fit_embedding_dimension(item["embedding"], self.target_dimension)
+            for item in items
+        ]
 
 
 def build_embedding_client(config: AppConfig):
@@ -166,6 +230,7 @@ def build_embedding_client(config: AppConfig):
         return NvidiaNimEmbeddingClient(
             api_key=config.nvidia_api_key,
             model=config.nvidia_embedding_model,
+            target_dimension=config.embedding_dimension,
         )
 
     if not config.openrouter_api_key:
@@ -173,6 +238,7 @@ def build_embedding_client(config: AppConfig):
             return NvidiaNimEmbeddingClient(
                 api_key=config.nvidia_api_key,
                 model=config.nvidia_embedding_model,
+                target_dimension=config.embedding_dimension,
             )
         raise RuntimeError(
             "Missing OPENROUTER_API_KEY. Either set it or switch to "
@@ -181,4 +247,6 @@ def build_embedding_client(config: AppConfig):
     return OpenRouterEmbeddingClient(
         api_key=config.openrouter_api_key,
         model=config.embedding_model,
+        fallback_models=config.openrouter_embedding_fallbacks,
+        target_dimension=config.embedding_dimension,
     )

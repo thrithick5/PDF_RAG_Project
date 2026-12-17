@@ -14,6 +14,8 @@ DEFAULT_OPENROUTER_FALLBACK_MODELS = (
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "google/gemma-4-31b-it:free",
 )
+DEFAULT_OPENROUTER_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b:free"
+DEFAULT_OPENROUTER_EMBEDDING_FALLBACKS = ("nvidia/nemotron-3.5-embed-8b:free",)
 DEFAULT_NVIDIA_CHAT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 DEFAULT_NVIDIA_EMBEDDING_MODEL = "nvidia/llama-3.2-nv-embedqa-1b-v2"
 
@@ -47,6 +49,9 @@ class AppConfig:
     llm_provider: str = "auto"
     openrouter_fallback_models: list[str] = field(
         default_factory=lambda: list(DEFAULT_OPENROUTER_FALLBACK_MODELS)
+    )
+    openrouter_embedding_fallbacks: list[str] = field(
+        default_factory=lambda: list(DEFAULT_OPENROUTER_EMBEDDING_FALLBACKS)
     )
     nvidia_api_key: str | None = None
     nvidia_chat_model: str = DEFAULT_NVIDIA_CHAT_MODEL
@@ -103,7 +108,14 @@ class AppConfig:
                 "LOCAL_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
             ),
             embedding_provider=embedding_provider,
-            embedding_model=os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-small"),
+            embedding_model=os.getenv(
+                "EMBEDDING_MODEL", DEFAULT_OPENROUTER_EMBEDDING_MODEL
+            ).strip()
+            or DEFAULT_OPENROUTER_EMBEDDING_MODEL,
+            openrouter_embedding_fallbacks=_parse_csv(
+                os.getenv("OPENROUTER_EMBEDDING_FALLBACKS"),
+                DEFAULT_OPENROUTER_EMBEDDING_FALLBACKS,
+            ),
             embedding_dimension=int(os.getenv("EMBEDDING_DIMENSION", "1536")),
             chroma_collection=os.getenv("CHROMA_COLLECTION", "pdf-rag"),
             database_url=os.getenv("DATABASE_URL"),
