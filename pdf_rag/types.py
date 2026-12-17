@@ -21,6 +21,7 @@ class IngestionReport:
     processed_files: int = 0
     skipped_files: int = 0
     ingested_chunks: int = 0
+    parser_used: str | None = None
 
 
 @dataclass(slots=True)
@@ -28,5 +29,4 @@ class AnswerResult:
     answer: str
     matches: list[dict[str, Any]]
     source_pdfs: list[str] = field(default_factory=list)
-
-
+    model_used: str | None = None

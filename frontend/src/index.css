@@ -100,17 +100,150 @@ body, html, #root {
   border-bottom: 1px solid var(--border-color);
 }
 
+.metric-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
 .metric-card {
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: 10px;
-  padding: 0.85rem 1rem;
-  margin-bottom: 0.6rem;
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.25rem;
   transition: border-color 0.2s ease;
 }
 
 .metric-card:hover {
   border-color: var(--border-dark);
+}
+
+.section-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1rem 0 0.5rem 0;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.btn-clear-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.btn-clear-filter:hover {
+  border-color: var(--border-dark);
+}
+
+.empty-docs-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  padding: 0.4rem 0.2rem;
+}
+
+.doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 0.25rem;
+}
+
+.doc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.doc-item:hover {
+  border-color: var(--border-dark);
+}
+
+.doc-item.selected {
+  background: var(--btn-black);
+  border-color: var(--btn-black);
+  color: #FFFFFF;
+}
+
+.doc-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.doc-item-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-item-chunks {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.doc-item.selected .doc-item-chunks {
+  color: #D4D4D8;
+}
+
+.doc-delete-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.2rem;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+
+.doc-delete-btn:hover {
+  color: #EF4444;
+}
+
+.doc-item.selected .doc-delete-btn {
+  color: #D4D4D8;
+}
+
+.doc-item.selected .doc-delete-btn:hover {
+  color: #FCA5A5;
+}
+
+.pill-remove-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  padding: 0;
+}
+
+.pill-remove-btn:hover {
+  color: var(--text-primary);
 }
 
 .metric-title {

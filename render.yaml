@@ -13,8 +13,16 @@ services:
         sync: false
       - key: FIRECRAWL_API_KEY
         sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: auto
       - key: OPENROUTER_CHAT_MODEL
         value: nvidia/nemotron-3-super-120b-a12b:free
+      - key: OPENROUTER_FALLBACK_MODELS
+        value: nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free
+      - key: NVIDIA_CHAT_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b
       - key: EMBEDDING_PROVIDER
         value: openrouter
       - key: EMBEDDING_MODEL
@@ -24,8 +32,8 @@ services:
       - key: CHROMA_COLLECTION
         value: pdf-rag
       - key: TOP_K
-        value: "15"
+        value: "12"
       - key: CHUNK_SIZE
-        value: "500"
+        value: "1000"
       - key: CHUNK_OVERLAP
-        value: "100"
+        value: "200"

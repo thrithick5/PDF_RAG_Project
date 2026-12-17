@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import re
+from collections import Counter
 from typing import Any, Optional
 
 from pdf_rag.config import AppConfig
 from pdf_rag.types import ChunkRecord
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
 class VectorStore:
@@ -44,7 +48,23 @@ class VectorStore:
 
     def list_source_names(self) -> list[str]:
         metas = self.collection.get(include=["metadatas"])["metadatas"]
-        return sorted({m.get("source_name") for m in metas if m.get("source_name")})
+        return sorted({m.get("source_name") for m in metas if m and m.get("source_name")})
+
+    def get_source_stats(self) -> dict[str, int]:
+        metas = self.collection.get(include=["metadatas"])["metadatas"]
+        counts: Counter[str] = Counter()
+        for meta in metas:
+            if meta and meta.get("source_name"):
+                counts[str(meta["source_name"])] += 1
+        return dict(sorted(counts.items()))
+
+    @staticmethod
+    def _build_where_filter(source_names: Optional[list[str]]) -> Optional[dict]:
+        if source_names and len(source_names) == 1:
+            return {"source_name": {"$eq": source_names[0]}}
+        if source_names and len(source_names) > 1:
+            return {"$or": [{"source_name": {"$eq": name}} for name in source_names]}
+        return None
 
     def query(
         self,
@@ -53,17 +73,16 @@ class VectorStore:
         source_names: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
         """Query the vector store. If source_names is provided, restrict results to those documents."""
-        where_filter: Optional[dict] = None
-        if source_names and len(source_names) == 1:
-            # Single source — use simple equality filter
-            where_filter = {"source_name": {"$eq": source_names[0]}}
-        elif source_names and len(source_names) > 1:
-            # Multiple sources — use $or filter
-            where_filter = {"$or": [{"source_name": {"$eq": name}} for name in source_names]}
+        total = self.count()
+        if n_results <= 0 or total <= 0:
+            return []
+
+        where_filter = self._build_where_filter(source_names)
+        k = min(n_results, total)
 
         result = self.collection.query(
             query_embeddings=[query_embedding],
-            n_results=n_results,
+            n_results=k,
             where=where_filter,
         )
         ids = result.get("ids", [[]])[0]
@@ -78,9 +97,82 @@ class VectorStore:
                     "id": chunk_id,
                     "document": document,
                     "metadata": metadata,
-                    "score": 1 - float(distance) if distance is not None else None,
+                    "score": 1 - float(distance) if distance is not None else 0.0,
                 }
             )
+        return matches
+
+    def keyword_search(
+        self,
+        query: str,
+        n_results: int,
+        source_names: Optional[list[str]] = None,
+    ) -> list[dict[str, Any]]:
+        """Lightweight lexical search over local Chroma documents."""
+        if n_results <= 0 or not query.strip():
+            return []
+        query_tokens = [tok for tok in _TOKEN_RE.findall(query.lower()) if len(tok) > 1]
+        if not query_tokens:
+            return []
+        query_phrase = " ".join(query_tokens)
+
+        where_filter = self._build_where_filter(source_names)
+        raw = self.collection.get(where=where_filter, include=["documents", "metadatas"])
+        ids = raw.get("ids", [])
+        docs = raw.get("documents", [])
+        metas = raw.get("metadatas", [])
+
+        scored: list[dict[str, Any]] = []
+        q_set = set(query_tokens)
+        for chunk_id, doc, meta in zip(ids, docs, metas):
+            doc_lower = (doc or "").lower()
+            doc_tokens = set(_TOKEN_RE.findall(doc_lower))
+            overlap = len(q_set & doc_tokens)
+            if overlap == 0:
+                continue
+            score = overlap / len(q_set)
+            if query_phrase in doc_lower:
+                score += 0.5
+            scored.append(
+                {
+                    "id": chunk_id,
+                    "document": doc,
+                    "metadata": meta or {},
+                    "score": float(score),
+                }
+            )
+        scored.sort(key=lambda item: item["score"], reverse=True)
+        return scored[:n_results]
+
+    def get_chunks_by_indices(
+        self,
+        source_name: str,
+        chunk_indices: list[int],
+    ) -> list[dict[str, Any]]:
+        clean_indices = sorted({int(idx) for idx in chunk_indices if idx >= 0})
+        if not clean_indices:
+            return []
+        raw = self.collection.get(
+            where={
+                "$and": [
+                    {"source_name": {"$eq": source_name}},
+                    {"chunk_index": {"$in": clean_indices}},
+                ]
+            },
+            include=["documents", "metadatas"],
+        )
+        matches = [
+            {
+                "id": cid,
+                "document": doc,
+                "metadata": meta or {},
+                "score": 0.0,
+            }
+            for cid, doc, meta in zip(
+                raw.get("ids", []), raw.get("documents", []), raw.get("metadatas", [])
+            )
+        ]
+        matches.sort(key=lambda item: item.get("metadata", {}).get("chunk_index", 0))
         return matches
 
 

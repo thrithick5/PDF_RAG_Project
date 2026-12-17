@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from pathlib import Path
 from typing import Any
 
@@ -29,24 +30,25 @@ class FirecrawlClient:
         return payload.get("links", [])
 
     def parse_pdf(self, pdf_path: Path, mode: str = "auto") -> str:
+        options = {
+            "formats": ["markdown"],
+            "parsers": [{"type": "pdf", "mode": mode}],
+            "pageMarkers": True,
+        }
         with pdf_path.open("rb") as handle:
             response = requests.post(
                 f"{self.base_url}/parse",
                 headers={"Authorization": self.session.headers["Authorization"]},
-                files={"file": (pdf_path.name, handle, "application/pdf")},
-                data={
-                    "options": (
-                        '{"formats":["markdown"],'
-                        f'"parsers":[{{"type":"pdf","mode":"{mode}"}}],'
-                        '"onlyMainContent":true}'
-                    )
+                files={
+                    "file": (pdf_path.name, handle, "application/pdf"),
+                    "options": (None, json.dumps(options), "application/json"),
                 },
                 timeout=300,
             )
         response.raise_for_status()
         payload = response.json()
         data = payload.get("data", payload)
-        return data.get("markdown", "").strip()
+        return str(data.get("markdown", "")).strip()
 
     def scrape_url_to_pdf(self, url: str, output_path: Path) -> Path:
         response = self.session.post(
@@ -66,4 +68,3 @@ class FirecrawlClient:
                 return output_path
 
         raise ValueError("Firecrawl scrape response did not contain PDF bytes.")
-

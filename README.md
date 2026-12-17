@@ -61,12 +61,14 @@ cp .env.example .env
 
 Required secrets:
 
-- `OPENROUTER_API_KEY` — used for both chat and embeddings (embeddings only if `EMBEDDING_PROVIDER=openrouter`)
+- `OPENROUTER_API_KEY` — used for free-tier chat (`nvidia/nemotron-3-super-120b-a12b:free` with automatic fallbacks) and embeddings (`EMBEDDING_PROVIDER=openrouter`)
+- `NVIDIA_API_KEY` (optional) — direct free developer access via NVIDIA NIM (`https://integrate.api.nvidia.com/v1`), used automatically as fallback when `LLM_PROVIDER=auto` or primary when `LLM_PROVIDER=nvidia`
 - `FIRECRAWL_API_KEY` is strongly recommended for reliable OCR and layout-aware parsing
 
 ### Embeddings
 
 - `EMBEDDING_PROVIDER=openrouter` (default) — lightweight, uses the OpenRouter API. No heavy ML deps, ideal for deployment.
+- `EMBEDDING_PROVIDER=nvidia` — uses NVIDIA NIM embeddings (`NVIDIA_API_KEY` + `NVIDIA_EMBEDDING_MODEL`).
 - `EMBEDDING_PROVIDER=local` — uses local `sentence-transformers`. Requires `pip install -e '.[local]'` and matches the dims of `LOCAL_EMBEDDING_MODEL`.
 
 ### Vector storage
@@ -129,6 +131,7 @@ git push origin main
    | `DATABASE_URL` | Your Neon connection string from step 1 |
    | `OPENROUTER_API_KEY` | Your OpenRouter key |
    | `FIRECRAWL_API_KEY` | Your Firecrawl key (recommended) |
+   | `NVIDIA_API_KEY` | Optional NVIDIA NIM key (`build.nvidia.com`) for fallback/direct use |
 
    (The rest — `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION`, chunk sizes — are already set in `render.yaml`.)
 3. Deploy. Render builds the Docker image (which builds the React frontend first), then runs `uvicorn server:app`.
@@ -160,9 +163,9 @@ pdf-rag parse-pdfs
 
 ## Notes
 
-- If Firecrawl is missing, the parser falls back to local text extraction. Good enough for simple text PDFs; Firecrawl is better for scanned or messy layouts.
-- Embeddings and chat both use OpenRouter, so a single API key powers the whole system.
-- The default chat model is `nvidia/nemotron-3-super-120b-a12b:free`; change it via `OPENROUTER_CHAT_MODEL`. Avoid `openrouter/free` — that router can randomly pick non-chat models (e.g. `nvidia/nemotron-3.5-content-safety:free`) that reply "User safety: safe" instead of answering. Free model slugs rotate frequently; check https://openrouter.ai/models (filter: Free) if the pinned model stops working.
+- If Firecrawl is missing, the parser falls back to local text extraction (`pypdf` with page markers). Firecrawl is better for scanned or complex table layouts.
+- Retrieval uses hybrid search (semantic cosine similarity + keyword/full-text Reciprocal Rank Fusion + adjacent chunk expansion) for higher answer accuracy.
+- The default chat model is `nvidia/nemotron-3-super-120b-a12b:free` with automatic fallback to `nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, and `google/gemma-4-31b-it:free` (configurable via `OPENROUTER_FALLBACK_MODELS`). If `NVIDIA_API_KEY` is also set, `LLM_PROVIDER=auto` falls back to NVIDIA NIM (`integrate.api.nvidia.com`) automatically. Avoid `openrouter/free` — that router can randomly pick non-chat models (e.g. `nvidia/nemotron-3.5-content-safety:free`) that reply "User safety: safe" instead of answering.
 
 ## Official references used for this implementation
 
