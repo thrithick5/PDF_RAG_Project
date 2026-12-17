@@ -18,9 +18,9 @@ services:
       - key: LLM_PROVIDER
         value: auto
       - key: OPENROUTER_CHAT_MODEL
-        value: nvidia/nemotron-3-super-120b-a12b:free
+        value: nvidia/nemotron-3.5-super-vl:free
       - key: OPENROUTER_FALLBACK_MODELS
-        value: nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free
+        value: nvidia/nemotron-3.5-lightning:free,nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free
       - key: NVIDIA_CHAT_MODEL
         value: nvidia/nemotron-3-ultra-550b-a55b
       - key: EMBEDDING_PROVIDER

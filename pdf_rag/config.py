@@ -8,9 +8,9 @@ from dotenv import load_dotenv
 
 from pdf_rag.utils import ensure_directory
 
-DEFAULT_OPENROUTER_CHAT_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
+DEFAULT_OPENROUTER_CHAT_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 DEFAULT_OPENROUTER_FALLBACK_MODELS = (
-    "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "google/gemma-4-31b-it:free",
 )
